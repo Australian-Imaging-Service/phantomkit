@@ -155,12 +155,9 @@ def test_stage_dicom_tree_returns_none_when_no_series_found(
     assert stage_dicom_tree(tmp_path / "in", tmp_path / "out") is None
 
 
-def test_convert_dicom_series_always_requests_grad_export(
+def test_convert_dicom_series_requests_grad_export_only_for_diffusion(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """Gradient export must not depend on the DIFFUSION ImageType flag —
-    Philips DWI series were observed without it (see dicom_scan.py's
-    convert_dicom_series docstring), so it's requested unconditionally."""
     captured = {}
 
     def _fake_run(cmd, input, text, check, capture_output, timeout):
@@ -171,16 +168,10 @@ def test_convert_dicom_series_always_requests_grad_export(
 
     anatomical = DicomSeriesEntry(0, 1, "15:00", "SEQ-A", "?", 4, ["ORIGINAL", "PRIMARY", "M", "NONE"])
     convert_dicom_series(tmp_path, anatomical, tmp_path / "out" / "SEQ-A.nii.gz")
-    assert "-export_grad_fsl" in captured["cmd"]
+    assert "-export_grad_fsl" not in captured["cmd"]
     assert captured["input"] == "0\n"
 
     dwi = DicomSeriesEntry(1, 38, "15:17", "SEQ-B", "?", 5, ["ORIGINAL", "PRIMARY", "DIFFUSION", "NONE"])
     convert_dicom_series(tmp_path, dwi, tmp_path / "out" / "SEQ-B.nii.gz")
     assert "-export_grad_fsl" in captured["cmd"]
     assert captured["input"] == "1\n"
-
-    # Philips-style DWI series with no DIFFUSION flag at all must still get it.
-    philips_dwi = DicomSeriesEntry(2, 2262, "09:01", "SEQ-C", "?", 901, ["ORIGINAL", "PRIMARY", "M_SE", "M", "SE"])
-    convert_dicom_series(tmp_path, philips_dwi, tmp_path / "out" / "SEQ-C.nii.gz")
-    assert "-export_grad_fsl" in captured["cmd"]
-    assert captured["input"] == "2\n"

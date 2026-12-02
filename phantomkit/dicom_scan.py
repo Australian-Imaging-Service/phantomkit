@@ -132,16 +132,10 @@ def convert_dicom_series(
 ) -> dict:
     """Extract one series (by its mrinfo index) directly to NIfTI + sidecars.
 
-    Always exports a JSON sidecar and FSL-style bvec/bval files.  The
-    DIFFUSION ImageType flag is not a reliable cross-vendor signal — e.g.
-    Philips DWI series were observed with no DIFFUSION flag at all (just
-    ['ORIGINAL', 'PRIMARY', 'M_SE', 'M', 'SE']), which previously caused
-    gradient export to be skipped for them, leaving them with no bvec/bval
-    sidecar at all and getting dropped downstream as "not a raw DWI
-    acquisition". Exporting unconditionally costs nothing for non-DWI
-    series (mrconvert just writes a trivial single b=0 gradient table for
-    them) and guarantees every genuine DWI series gets its gradient table
-    regardless of vendor ImageType conventions.
+    Always exports a JSON sidecar; additionally exports FSL-style
+    bvec/bval files when the series' own DICOM ImageType flags mark it as
+    DIFFUSION, so diffusion series get the same gradient-table sidecars
+    dcm2niix would have produced, without guessing from the data itself.
     """
     out_nii.parent.mkdir(parents=True, exist_ok=True)
     stem = out_nii.name
@@ -150,19 +144,18 @@ def convert_dicom_series(
             stem = stem[: -len(ext)]
             break
     json_path = out_nii.parent / f"{stem}.json"
-    bvec_path = out_nii.parent / f"{stem}.bvec"
-    bval_path = out_nii.parent / f"{stem}.bval"
 
     cmd = [
         "mrconvert", str(input_dir), str(out_nii),
-        "-json_export", str(json_path),
-        "-export_grad_fsl", str(bvec_path), str(bval_path),
-        "-force",
+        "-json_export", str(json_path), "-force",
     ]
-    result = {
-        "nii": str(out_nii), "json": str(json_path),
-        "bvec": str(bvec_path), "bval": str(bval_path),
-    }
+    result = {"nii": str(out_nii), "json": str(json_path), "bvec": None, "bval": None}
+    if entry.is_diffusion:
+        bvec_path = out_nii.parent / f"{stem}.bvec"
+        bval_path = out_nii.parent / f"{stem}.bval"
+        cmd += ["-export_grad_fsl", str(bvec_path), str(bval_path)]
+        result["bvec"] = str(bvec_path)
+        result["bval"] = str(bval_path)
 
     subprocess.run(
         cmd, input=f"{entry.index}\n", text=True,
