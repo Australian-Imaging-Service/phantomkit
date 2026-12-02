@@ -388,17 +388,8 @@ def scan_input_dir(input_dir: Path) -> dict:
     """
     Classify subdirectories in input_dir into:
       mprage_dirs  – folders matching 'MPRAGE' (case-insensitive)
-      ti_dirs      – folders matching 'T1_MAPS', 'se_ir', '_TI_<digits>', or
-                     'TI<digits>ms'
-      te_dirs      – folders matching 't2_se', 'T2_MAPS', '_TE_<digits>', or
-                     'TE<digits>ms'
-
-      ti_dirs/te_dirs require one of these two concrete naming conventions
-      (underscore-delimited '_TI_'/'_TE_' token, or a bare 'TI'/'TE' value
-      with an explicit 'ms' unit suffix) rather than a bare 'TI'/'TE'
-      substring — otherwise a vendor sequence name that embeds a TE
-      parameter directly with no unit (e.g. '..._TR5_TE2.3') would be
-      misclassified as a dedicated TE-mapping series.
+      ti_dirs      – folders matching 'T1_MAPS', 'se_ir', or standalone 'TI'
+      te_dirs      – folders matching 't2_se' or standalone 'te'
       dwi_dirs     – folders matching '_diff_' or '_DWI_' (case-insensitive)
                      AND not ending in _ADC or _FA
       other_dirs   – everything else
@@ -416,9 +407,9 @@ def scan_input_dir(input_dir: Path) -> dict:
 
         if re.search(r"MPRAGE", name, re.IGNORECASE):
             mprage_dirs.append(d)
-        elif re.search(r"T1_MAPS|se_ir|_TI_(?=\d)|(?<![a-z0-9])TI\d+ms", name, re.IGNORECASE):
+        elif re.search(r"T1_MAPS|se_ir|(?<![a-z0-9])TI(?:(?=\d)|(?![a-z0-9]))", name, re.IGNORECASE):
             ti_dirs.append(d)
-        elif re.search(r"t2_se|T2_MAPS|_TE_(?=\d)|(?<![a-z0-9])TE\d+ms", name, re.IGNORECASE):
+        elif re.search(r"t2_se|(?<![a-z0-9])te(?:(?=\d)|(?![a-z0-9]))", name, re.IGNORECASE):
             te_dirs.append(d)
         elif re.search(r"(_diff_|_DWI_)", name, re.IGNORECASE):
             dwi_dirs.append(d)

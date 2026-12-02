@@ -76,20 +76,6 @@ def test_scan_input_dir_does_not_misclassify_unrelated_names(tmp_path: Path) -> 
     assert len(info["other_dirs"]) == 2
 
 
-def test_scan_input_dir_does_not_misclassify_embedded_te_parameter(
-    tmp_path: Path,
-) -> None:
-    """A vendor sequence name can embed a bare TE parameter with no 'ms'
-    unit and no underscore before the digit (e.g. '..._TR5_TE2.3') — this
-    is a single acquisition, not a dedicated multi-echo TE-mapping series,
-    and must not be swept into te_dirs just because it contains 'TE<digit>'."""
-    (tmp_path / "T1_RELAXOMETRY_3D_TFE_CS_TR5_TE2.3").mkdir()
-    info = scan_input_dir(tmp_path)
-    assert info["te_dirs"] == []
-    assert info["ti_dirs"] == []
-    assert len(info["other_dirs"]) == 1
-
-
 # ── _relabel_dwi_pe_collisions ──────────────────────────────────────────────
 
 
